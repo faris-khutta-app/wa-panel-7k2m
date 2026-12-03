@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دخول - مرسل واتساب</title>
+<style>
+body{font-family:system-ui,-apple-system,Arial,sans-serif;font-size:1.25rem;line-height:1.8;margin:0;padding:1.5rem;background:#fff;color:#111}
+main{max-width:34rem;margin:0 auto}
+label{display:block;font-weight:700;margin-top:1rem}
+input{font-size:1.25rem;padding:.7rem;width:100%;box-sizing:border-box;border:2px solid #111;border-radius:6px}
+button{font-size:1.25rem;padding:.8rem 1.4rem;margin-top:1rem;border:2px solid #111;background:#111;color:#fff;border-radius:6px;cursor:pointer}
+button:focus,input:focus{outline:4px solid #0a58ca;outline-offset:2px}
+.err{border:2px solid #b00020;padding:.6rem;margin-top:1rem;color:#b00020;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>مرسل واتساب</h1>
+<p>أدخل كلمة السر لفتح اللوحة.</p>
+<div id="msg" role="alert"></div>
+<form method="post" action="/login">
+<label for="pw">كلمة السر</label>
+<input id="pw" name="password" type="password" autocomplete="current-password" required>
+<button type="submit">دخول</button>
+</form>
+</main>
+<script>
+var e=new URLSearchParams(location.search).get('e');
+var m=document.getElementById('msg');
+if(e==='bad'){m.className='err';m.textContent='كلمة السر غير صحيحة.';}
+if(e==='locked'){m.className='err';m.textContent='محاولات كثيرة خاطئة. انتظر عشر دقائق ثم حاول مرة أخرى.';}
+document.getElementById('pw').focus();
+</script>
+</body>
+</html>
