@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مرسل واتساب</title>
+<style>
+body{font-family:system-ui,-apple-system,Arial,sans-serif;font-size:1.25rem;line-height:1.8;margin:0;padding:1.5rem;background:#fff;color:#111}
+main{max-width:40rem;margin:0 auto}
+h1,h2{line-height:1.4}
+section{border-top:2px solid #111;margin-top:1.5rem;padding-top:.5rem}
+label{display:block;font-weight:700;margin-top:1rem}
+input,textarea{font-size:1.25rem;padding:.7rem;width:100%;box-sizing:border-box;border:2px solid #111;border-radius:6px;font-family:inherit}
+textarea{min-height:8rem}
+button{font-size:1.25rem;padding:.8rem 1.4rem;margin:1rem .5rem 0 0;border:2px solid #111;background:#111;color:#fff;border-radius:6px;cursor:pointer}
+button.secondary{background:#fff;color:#111}
+button:disabled{opacity:.5}
+button:focus,input:focus,textarea:focus,#code:focus{outline:4px solid #0a58ca;outline-offset:2px}
+#code{font-size:2.4rem;font-weight:700;letter-spacing:.25em;direction:ltr;text-align:center;border:3px solid #111;padding:1rem;margin:.5rem 0}
+.ok{border:2px solid #0a6b2d;color:#0a6b2d;padding:.6rem;font-weight:700}
+.bad{border:2px solid #b00020;color:#b00020;padding:.6rem;font-weight:700}
+.hint{color:#333;font-size:1.05rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>مرسل واتساب</h1>
+
+<section aria-labelledby="h-status">
+<h2 id="h-status">حالة الاتصال</h2>
+<p id="status" role="status" aria-live="polite">جارٍ التحميل...</p>
+</section>
+
+<section aria-labelledby="h-link">
+<h2 id="h-link">ربط حساب واتساب</h2>
+<form id="pairForm">
+<label for="phone">رقم جوالك مع رمز الدولة، بدون علامة زائد (مثال: 966555745881)</label>
+<input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" dir="ltr" required>
+<button type="submit" id="pairBtn">اطلب كود الربط</button>
+</form>
+<div id="codeBox" hidden>
+<h3>كود الربط</h3>
+<div id="code" tabindex="-1" role="group" aria-label="كود الربط"></div>
+<p id="codeSpoken" class="hint"></p>
+<ol>
+<li>افتح واتساب في جوالك.</li>
+<li>اذهب إلى الإعدادات ثم الأجهزة المرتبطة.</li>
+<li>اختر ربط جهاز.</li>
+<li>اختر في الأسفل: الربط برقم الهاتف بدلًا من ذلك.</li>
+<li>اكتب الكود المكوّن من ثمانية رموز. الأحرف كبيرة والأرقام إن وجدت.</li>
+</ol>
+<p class="hint">الكود ينتهي بعد دقائق قليلة. إن انتهى اضغط اطلب كود الربط مرة ثانية.</p>
+</div>
+<div id="pairMsg" role="alert"></div>
+</section>
+
+<section aria-labelledby="h-send">
+<h2 id="h-send">إرسال رسالة</h2>
+<form id="sendForm">
+<label for="to">رقم المستلم مع رمز الدولة، بدون علامة زائد</label>
+<input id="to" name="to" type="tel" inputmode="numeric" dir="ltr" required>
+<label for="msg">نص الرسالة</label>
+<textarea id="msg" name="msg" required></textarea>
+<button type="submit" id="sendBtn" disabled>إرسال</button>
+</form>
+<div id="sendMsg" role="alert"></div>
+</section>
+
+<section aria-labelledby="h-log">
+<h2 id="h-log">الرسائل المرسلة في هذه الجلسة</h2>
+<ul id="log"><li id="logEmpty">لا توجد رسائل بعد.</li></ul>
+</section>
+
+<section aria-labelledby="h-out">
+<h2 id="h-out">إدارة</h2>
+<button type="button" class="secondary" id="unlinkBtn">فك ربط واتساب</button>
+<form method="post" action="/panel-logout" style="display:inline"><button type="submit" class="secondary">خروج من اللوحة</button></form>
+</section>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)};
+var ready=false,lastState='',lastCode='';
+function api(url,opt){return fetch(url,opt).then(function(r){if(r.status===401){location.href='/login';throw 0}return r.json()})}
+function post(url,body){return api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+function show(el,cls,t){el.className=cls;el.textContent=t}
+function spell(c){return c.replace(/-/g,'').split('').join(' ')}
+function render(s){
+  ready=s.ready;
+  $('sendBtn').disabled=!ready;
+  var t=s.message;
+  if(s.ready&&s.info&&s.info.number)t+=' الحساب: '+s.info.number+'.';
+  if(s.error)t+=' '+s.error;
+  if(t!==$('status').textContent)$('status').textContent=t;
+  var showCode=!!s.code;
+  $('codeBox').hidden=!showCode;
+  if(showCode&&s.code!==lastCode){
+    lastCode=s.code;
+    $('code').textContent=s.code;
+    $('codeSpoken').textContent='الكود حرفًا حرفًا: '+spell(s.code);
+    $('code').setAttribute('aria-label','كود الربط: '+spell(s.code));
+    $('code').focus();
+  }
+  if(!showCode)lastCode='';
+  if(s.state==='ready'&&lastState!=='ready')show($('pairMsg'),'ok','تم الربط بنجاح.');
+  lastState=s.state;
+}
+function poll(){api('/api/status').then(render).catch(function(){})}
+setInterval(poll,3000);poll();
+$('pairForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  show($('pairMsg'),'','');
+  $('pairBtn').disabled=true;
+  post('/api/pair',{number:$('phone').value}).then(function(r){
+    if(!r.success){show($('pairMsg'),'bad',r.error)}
+    else{show($('pairMsg'),'ok','جارٍ طلب الكود. انتظر، سيُقرأ لك الكود تلقائيًا عند ظهوره.')}
+  }).catch(function(){show($('pairMsg'),'bad','تعذر الاتصال بالخادم.')}).then(function(){$('pairBtn').disabled=false});
+});
+$('sendForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  if(!ready){show($('sendMsg'),'bad','واتساب غير مربوط بعد.');return}
+  var to=$('to').value,m=$('msg').value;
+  $('sendBtn').disabled=true;show($('sendMsg'),'','جارٍ الإرسال...');
+  post('/api/send',{number:to,message:m}).then(function(r){
+    if(r.success){
+      show($('sendMsg'),'ok','تم إرسال الرسالة إلى '+r.to+'.');
+      var e0=$('logEmpty');if(e0)e0.remove();
+      var li=document.createElement('li');li.textContent='إلى '+r.to+': '+m;$('log').prepend(li);
+      $('msg').value='';
+    }else show($('sendMsg'),'bad',r.error||'تعذر الإرسال.');
+  }).catch(function(){show($('sendMsg'),'bad','تعذر الاتصال بالخادم.')}).then(function(){$('sendBtn').disabled=!ready});
+});
+$('unlinkBtn').addEventListener('click',function(){
+  if(!confirm('هل تريد فك ربط واتساب؟'))return;
+  post('/api/logout').then(function(){show($('pairMsg'),'ok','تم فك الربط.');poll()});
+});
+</script>
+</body>
+</html>
